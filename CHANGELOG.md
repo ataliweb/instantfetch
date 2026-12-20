@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.2
+
+### Changed
+- Browsers with neither Speculation Rules nor `<link rel=prefetch>` (Safari) no longer load anything ahead. The `fetch()` fallback is gone: on an iPhone with Safari 27.3 the page was requested again on every navigation, so it only added requests.
+- In those browsers the library does not start, so `onNavigate` is not called either.
+
 ## 2.0.1
 
 ### Fixed

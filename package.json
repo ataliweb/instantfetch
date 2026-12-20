@@ -1,6 +1,6 @@
 {
   "name": "instantfetch",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "Makes page navigations feel instant by prefetching and prerendering links just before they are clicked.",
   "main": "instantfetch.min.js",
   "types": "instantfetch.d.ts",
@@ -12,7 +12,7 @@
   ],
   "scripts": {
     "build": "esbuild src/instantfetch.js --minify --target=es2018 --sourcemap --charset=utf8 --legal-comments=inline --outfile=instantfetch.min.js",
-    "test": "npm run build && node --test"
+    "test": "npm run build && node --test test/browser.test.mjs"
   },
   "repository": {
     "type": "git",

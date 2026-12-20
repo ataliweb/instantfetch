@@ -1,4 +1,4 @@
-/*! InstantFetch 2.0.1 | MIT | https://github.com/ataliweb/instantfetch */
+/*! InstantFetch 2.0.2 | MIT | https://github.com/ataliweb/instantfetch */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else if (typeof define === 'function' && define.amd) define(factory);
@@ -86,7 +86,6 @@
   let initialized = false;
   let paused = false;
   let rulesBlocked = false;  // CSP refused our inline speculation rules
-  let fetchUseless = false;  // pages are not cacheable, so fetch() cannot help
   let hoverDelay = config.hoverDelay;
   let bfCacheRestored = false;
   let nonce = '';
@@ -98,8 +97,8 @@
 
   // ── Environment ────────────────────────────────────────────────────────────
 
-  // WebKit reports support for speculation rules without acting on them, so also look for
-  // document.prerendering, which only engines that implement them have.
+  // WebKit 26.5 reports support for speculation rules without acting on them, and Safari 27.3
+  // made no request over http. So also look for document.prerendering, which WebKit lacks.
   const supportsRules = () => hasDom && !rulesBlocked && config.enableSpeculationRules &&
     'prerendering' in document &&
     !!HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules');
@@ -110,7 +109,8 @@
     return !!(list && list.supports && list.supports('prefetch'));
   };
 
-  const supportsPrefetch = () => hasDom && (supportsRules() || supportsLink() || 'fetch' in window);
+  const supportsPrefetch = () => hasDom && (supportsRules() || supportsLink() ||
+    (config.enableServiceWorker && 'serviceWorker' in navigator));
 
   const connection = () => {
     const c = (hasDom && navigator.connection) || {};
@@ -226,34 +226,17 @@
     document.head.appendChild(link);
   });
 
-  // Only helps when the response may be reused from the HTTP cache, so stop if it may not.
-  const loadWithFetch = async (url, priority) => {
-    const res = await fetch(url, {
-      credentials: 'same-origin',
-      priority,
-      headers: { Accept: 'text/html,application/xhtml+xml,*/*;q=0.8' }
-    });
-    if (/no-store|no-cache|max-age=0/.test(res.headers.get('cache-control') || '')) {
-      fetchUseless = true;
-      log('pages are not cacheable; fetch fallback switched off');
-    }
-    await res.text(); // an unread body is never stored
-    if (!res.ok) throw new Error('HTTP ' + res.status + ': ' + url);
-    return url;
-  };
-
   const loadWithWorker = (url) => {
     navigator.serviceWorker.controller.postMessage({ type: 'PREFETCH', url });
     return Promise.resolve(url);
   };
 
   // The loader for browsers without Speculation Rules, or null when none would help.
+  // fetch() is no option: Safari (27.3, measured on an iPhone) requests the page again on navigation.
   const pickLoader = (url) => {
-    const same = isSameOrigin(url);
     const worker = config.enableServiceWorker && navigator.serviceWorker && navigator.serviceWorker.controller;
-    if (same && worker) return loadWithWorker;
-    if (supportsLink()) return loadWithLink;
-    return same && !fetchUseless ? loadWithFetch : null;
+    if (worker && isSameOrigin(url)) return loadWithWorker;
+    return supportsLink() ? loadWithLink : null;
   };
 
   const loadWithoutRules = (load, url, priority) => {
@@ -689,7 +672,7 @@
     getPrefetched: () => [...prefetched.keys()],
     getPrerendered: () => [...prerendered.keys()],
     supports: { speculationRules: supportsRules, prefetch: supportsPrefetch, all: features },
-    version: '2.0.1'
+    version: '2.0.2'
   };
 
   if (!hasDom) return api;
