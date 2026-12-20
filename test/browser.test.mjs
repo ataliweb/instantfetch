@@ -1,16 +1,16 @@
 // Real-browser tests. Usage: npm test
-// LIB=path/to/file.js tests another build; MODE=rules|link|fetch limits the run.
+// LIB=path/to/file.js tests another build; MODE limits the run, e.g. MODE=rules,webkit.
 //
-// Everything runs in Chromium. The modes hide features to take the code paths other browsers use:
-//   rules  Speculation Rules (Chrome, Edge)
-//   link   no Speculation Rules (Firefox)
-//   fetch  also no <link rel=prefetch> and no requestIdleCallback (Safari)
+//   rules    Chrome as it is
+//   link     Chrome without Speculation Rules
+//   fetch    Chrome also without <link rel=prefetch> and requestIdleCallback
+//   firefox, webkit  the real engines; need: npx playwright install firefox webkit
 import { test, before, after, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { chromium } from 'playwright';
+import * as playwright from 'playwright';
 
 const libPath = process.env.LIB || new URL('../instantfetch.min.js', import.meta.url);
 const lib = readFileSync(libPath, 'utf8');
@@ -49,7 +49,7 @@ const NO_VIEWPORT = 'data-no-viewport';
 
 const modes = (process.env.MODE || 'rules,link,fetch').split(',');
 const limitFeatures = (mode) => {
-  if (mode === 'rules') return;
+  if (mode !== 'link' && mode !== 'fetch') return;
   const supports = HTMLScriptElement.supports;
   HTMLScriptElement.supports = (t) => t !== 'speculationrules' && supports.call(HTMLScriptElement, t);
   if (mode === 'link') return;
@@ -70,7 +70,7 @@ const setConnection = (overrides) => {
 for (const name of modes) {
   describe(name, () => {
     let browser;
-    before(async () => { browser = await chromium.launch({ channel: process.env.CHANNEL || 'chrome' }); });
+    before(async () => { browser = await (playwright[name] || playwright.chromium).launch(playwright[name] ? {} : { channel: process.env.CHANNEL || 'chrome' }); });
     after(() => browser.close());
 
     // Opens a fixture page, runs fn, and fails on any uncaught page error.
@@ -206,6 +206,20 @@ for (const name of modes) {
       assert.ok(count('/a') >= 1);
     }, { csp: "script-src 'self'" }));
 
+    test('a click reuses a cacheable page', async (t) => {
+      // Playwright bypasses Firefox's HTTP cache, and its WebKit for Windows never serves fetch() from cache.
+      if (name === 'firefox' || name === 'webkit') return t.skip('no HTTP cache under Playwright');
+      await run(link('/a'), async (page) => {
+        await page.hover('b');
+        await sleep(400);
+        const before = count('/a');
+        assert.ok(before >= 1);
+        await page.click('b');
+        await page.waitForURL('**/a');
+        assert.equal(count('/a'), before, 'requested again');
+      });
+    });
+
     test('a click navigates without a second request', async (t) => {
       if (name !== 'rules') return t.skip('speculation rules only');
       await run(link('/a'), async (page) => {
@@ -229,7 +243,7 @@ for (const name of modes) {
     });
 
     test('stops fetching when pages are not cacheable', async (t) => {
-      if (name !== 'fetch') return t.skip('fetch fallback only');
+      if (name !== 'fetch' && name !== 'webkit') return t.skip('fetch fallback only');
       await run(['/n1', '/n2', '/n3'].map((u) => link(u)).join(''), async (page) => {
         for (const u of ['/n1', '/n2', '/n3']) pages.set(u, { cache: 'no-store' });
         for (const b of await page.$$('b')) { await b.hover(); await sleep(300); }

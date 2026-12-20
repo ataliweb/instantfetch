@@ -1,4 +1,4 @@
-/*! InstantFetch 2.0.0 | MIT | https://github.com/ataliweb/instantfetch */
+/*! InstantFetch 2.0.1 | MIT | https://github.com/ataliweb/instantfetch */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else if (typeof define === 'function' && define.amd) define(factory);
@@ -98,7 +98,10 @@
 
   // ── Environment ────────────────────────────────────────────────────────────
 
+  // WebKit reports support for speculation rules without acting on them, so also look for
+  // document.prerendering, which only engines that implement them have.
   const supportsRules = () => hasDom && !rulesBlocked && config.enableSpeculationRules &&
+    'prerendering' in document &&
     !!HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules');
 
   const supportsLink = () => {
@@ -686,7 +689,7 @@
     getPrefetched: () => [...prefetched.keys()],
     getPrerendered: () => [...prerendered.keys()],
     supports: { speculationRules: supportsRules, prefetch: supportsPrefetch, all: features },
-    version: '2.0.0'
+    version: '2.0.1'
   };
 
   if (!hasDom) return api;
