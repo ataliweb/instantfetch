@@ -23,9 +23,11 @@ You can also copy `instantfetch.min.js` to your own server. For production, pin 
 | --- | --- |
 | With Speculation Rules (Chrome, Edge) | Prefetch and prerender |
 | With `<link rel=prefetch>` only (Firefox) | Prefetch |
-| With neither (Safari) | `fetch()` into the HTTP cache |
+| With neither (Safari) | Nothing; links work as usual |
 
-The last two only help when your pages may be cached, for example with `Cache-Control: max-age=60`. The `fetch()` fallback switches itself off when it sees that they may not.
+`<link rel=prefetch>` only helps when your pages may be cached, for example with `Cache-Control: max-age=60`.
+
+Safari 27.3 added prefetching through Speculation Rules. It is not used yet, because it made no request in a test on an iPhone over `http`; it has not been tested over `https`.
 
 Nothing is loaded when the visitor has Data Saver on, is on a 2G or very slow connection, or has the tab in the background.
 

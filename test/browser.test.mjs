@@ -3,7 +3,7 @@
 //
 //   rules    Chrome as it is
 //   link     Chrome without Speculation Rules
-//   fetch    Chrome also without <link rel=prefetch> and requestIdleCallback
+//   none     Chrome also without <link rel=prefetch> and requestIdleCallback (Safari)
 //   firefox, webkit  the real engines; need: npx playwright install firefox webkit
 import { test, before, after, describe } from 'node:test';
 import assert from 'node:assert/strict';
@@ -47,9 +47,9 @@ after(() => { server.closeAllConnections(); server.close(); });
 const count = (url) => hits.filter((h) => h.url === url).length;
 const NO_VIEWPORT = 'data-no-viewport';
 
-const modes = (process.env.MODE || 'rules,link,fetch').split(',');
+const modes = (process.env.MODE || 'rules,link,none').split(',');
 const limitFeatures = (mode) => {
-  if (mode !== 'link' && mode !== 'fetch') return;
+  if (mode !== 'link' && mode !== 'none') return;
   const supports = HTMLScriptElement.supports;
   HTMLScriptElement.supports = (t) => t !== 'speculationrules' && supports.call(HTMLScriptElement, t);
   if (mode === 'link') return;
@@ -94,6 +94,26 @@ for (const name of modes) {
         await ctx.close();
       }
     };
+
+    // Without a method that works, the library must stay out of the way.
+    if (name === 'none' || name === 'webkit') {
+      test('makes no request and raises no error', () =>
+        run(link('/a') + link('/b', 'data-prefetch'), async (page) => {
+          await page.hover('b');
+          await page.evaluate(() => document.querySelector('b').dispatchEvent(new Event('touchstart', { bubbles: true })));
+          await sleep(1500);
+          assert.deepEqual(hits.slice(1), []);
+        }, { attrs: '' }));
+
+      test('prefetch() rejects and links still work', () => run(link('/a'), async (page) => {
+        assert.equal(await page.evaluate(() => InstantFetch.supports.prefetch()), false);
+        assert.equal(await page.evaluate(() => InstantFetch.prefetch('/a').then(() => 'loaded', () => 'rejected')), 'rejected');
+        await page.click('b');
+        await page.waitForURL('**/a');
+        assert.equal(count('/a'), 1);
+      }));
+      return;
+    }
 
     test('hover prefetches the link once', () => run(link('/a'), async (page) => {
       await page.hover('b');
@@ -207,8 +227,8 @@ for (const name of modes) {
     }, { csp: "script-src 'self'" }));
 
     test('a click reuses a cacheable page', async (t) => {
-      // Playwright bypasses Firefox's HTTP cache, and its WebKit for Windows never serves fetch() from cache.
-      if (name === 'firefox' || name === 'webkit') return t.skip('no HTTP cache under Playwright');
+      // Playwright bypasses Firefox's HTTP cache, so the reuse cannot be seen there.
+      if (name === 'firefox') return t.skip('no HTTP cache under Playwright');
       await run(link('/a'), async (page) => {
         await page.hover('b');
         await sleep(400);
@@ -239,15 +259,6 @@ for (const name of modes) {
         for (const b of await page.$$('b')) { await b.hover(); await sleep(400); }
         const live = await page.evaluate(() => InstantFetch.getPrerendered().map((u) => new URL(u).pathname));
         assert.deepEqual(live, ['/b', '/c']);
-      });
-    });
-
-    test('stops fetching when pages are not cacheable', async (t) => {
-      if (name !== 'fetch' && name !== 'webkit') return t.skip('fetch fallback only');
-      await run(['/n1', '/n2', '/n3'].map((u) => link(u)).join(''), async (page) => {
-        for (const u of ['/n1', '/n2', '/n3']) pages.set(u, { cache: 'no-store' });
-        for (const b of await page.$$('b')) { await b.hover(); await sleep(300); }
-        assert.deepEqual(hits.slice(1).map((h) => h.url), ['/n1']);
       });
     });
 
