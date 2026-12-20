@@ -90,7 +90,12 @@ npm install
 npm test
 ```
 
-`npm test` builds `instantfetch.min.js` from `src/` and runs the tests in your installed Chrome.
+`npm test` builds `instantfetch.min.js` from `src/` and runs the tests in your installed Chrome. To run them in Firefox and WebKit too:
+
+```sh
+npx playwright install firefox webkit
+MODE=firefox,webkit npm test
+```
 
 ## Licence
 

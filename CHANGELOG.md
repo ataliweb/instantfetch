@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.1
+
+### Fixed
+- Nothing was loaded in WebKit builds that report support for Speculation Rules without acting on them (seen in WebKit 26.5). They now use the `fetch()` fallback.
+
+### Added
+- The tests can also run in the real Firefox and WebKit engines.
+
 ## 2.0.0
 
 ### Fixed

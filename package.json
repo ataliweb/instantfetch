@@ -1,6 +1,6 @@
 {
   "name": "instantfetch",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Makes page navigations feel instant by prefetching and prerendering links just before they are clicked.",
   "main": "instantfetch.min.js",
   "types": "instantfetch.d.ts",
