@@ -1,0 +1,26 @@
+{
+  "name": "instantfetch",
+  "version": "2.0.0",
+  "description": "Makes page navigations feel instant by prefetching and prerendering links just before they are clicked.",
+  "main": "instantfetch.min.js",
+  "types": "instantfetch.d.ts",
+  "files": [
+    "instantfetch.min.js",
+    "instantfetch.min.js.map",
+    "instantfetch.d.ts",
+    "src"
+  ],
+  "scripts": {
+    "build": "esbuild src/instantfetch.js --minify --target=es2018 --sourcemap --charset=utf8 --legal-comments=inline --outfile=instantfetch.min.js",
+    "test": "npm run build && node --test"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ataliweb/instantfetch.git"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "playwright": "^1.62.0"
+  }
+}
